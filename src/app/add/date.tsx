@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Choice, DayDot, Input, NavHeader, Screen, Segmented, Txt } from '@/components/ui';
+import { Button, Choice, DayDot, Input, NavHeader, Screen, Txt } from '@/components/ui';
 import { CalendarPicker } from '@/components/CalendarPicker';
 import { addDays, formatLong, relativeLabel } from '@/lib/dates';
 import { dateScanSupported } from '@/lib/ocr';
-import { COMMON_FOODS, DATE_KINDS, defaultDateKind, type DateKind } from '@/lib/shelfLife';
+import { COMMON_FOODS } from '@/lib/shelfLife';
 import { useStore } from '@/lib/store';
 import { colors, fonts } from '@/theme';
 
@@ -19,7 +19,6 @@ const QUICK = [
 export default function DateStep() {
   const { draft, setDraft, items, today } = useStore();
   const typed = !draft.barcode || !draft.name; // no product found: ask for the name here
-  const dateKind = draft.dateKind ?? defaultDateKind(draft.name, draft.category);
 
   // Suggestions while typing: food you've added before first, then common foods.
   const nameSuggestions = useMemo(() => {
@@ -32,7 +31,7 @@ export default function DateStep() {
       const k = it.name.toLowerCase();
       if (seen.has(k) || !k.includes(q) || k === q) continue;
       seen.add(k);
-      out.push({ name: it.name, patch: { name: it.name, category: it.category, dateKind: it.dateKind, place: it.place } });
+      out.push({ name: it.name, patch: { name: it.name, category: it.category, place: it.place } });
     }
     for (const f of COMMON_FOODS) {
       const k = f.name.toLowerCase();
@@ -60,10 +59,7 @@ export default function DateStep() {
         <Button
           label={!draft.name.trim() ? 'Add a name first' : !draft.printedDate ? 'Pick a date' : 'Continue'}
           disabled={!ready}
-          onPress={() => {
-            setDraft({ dateKind });
-            router.push('/add/confirm');
-          }}
+          onPress={() => router.push('/add/confirm')}
         />
       }
     >
@@ -96,18 +92,8 @@ export default function DateStep() {
       )}
 
       <Txt variant="title">What does the pack say?</Txt>
-      <Txt variant="small" style={{ marginTop: 4, marginBottom: 12 }}>
-        For fresh food without a date, pick roughly.
-      </Txt>
-
-      <Segmented<DateKind>
-        label="Type of date"
-        options={DATE_KINDS.map(k => ({ key: k.key, label: k.label }))}
-        value={dateKind}
-        onChange={k => setDraft({ dateKind: k })}
-      />
-      <Txt variant="small" style={{ marginTop: 6, marginBottom: 14 }}>
-        {DATE_KINDS.find(k => k.key === dateKind)?.hint}
+      <Txt variant="small" style={{ marginTop: 4, marginBottom: 14 }}>
+        Use by or best before, either one. For fresh food without a date, pick roughly.
       </Txt>
 
       {dateScanSupported ? (
@@ -152,7 +138,7 @@ export default function DateStep() {
           <DayDot date={draft.printedDate} size={40} />
           <View>
             <Text style={styles.summaryTitle}>
-              {dateKind === 'use_by' ? 'Use by' : 'Best before'} {formatLong(draft.printedDate)}
+              Use by {formatLong(draft.printedDate)}
             </Text>
             <Txt variant="small">{relativeLabel(draft.printedDate, today)}</Txt>
           </View>

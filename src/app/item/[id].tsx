@@ -5,7 +5,8 @@ import { Button, Card, Choice, DayDot, Icon, NavHeader, Screen, Segmented, Stepp
 import { CalendarPicker } from '@/components/CalendarPicker';
 import { addDays, daysBetween, formatLong, formatShort, relativeLabel, type ISODate } from '@/lib/dates';
 import { describeExpiry, expiredMessage, openedAgo } from '@/lib/describe';
-import { DATE_KINDS, PLACES, canBeOpened, canFreeze, type DateKind, type Place } from '@/lib/shelfLife';
+import { openedUntil } from '@/lib/expiry';
+import { PLACES, canFreeze, openedDaysFor, type Place } from '@/lib/shelfLife';
 import { useStore } from '@/lib/store';
 import { colors, fonts } from '@/theme';
 
@@ -30,7 +31,7 @@ export default function ItemScreen() {
 
   const daysLeft = daysBetween(today, item.expiresOn);
   const expired = expiredMessage(item, today);
-  const openable = canBeOpened(item.name, item.category);
+  const openedEnd = openedUntil(item);
   const freezable = canFreeze(item.name, item.category);
   const places = PLACES.filter(p => settings.places.includes(p.key) || p.key === item.place);
   const yesterday = addDays(today, -1);
@@ -84,13 +85,13 @@ export default function ItemScreen() {
       </View>
 
       {/* Why this date */}
-      <View style={[styles.status, expired?.tone === 'danger' && styles.statusDanger, expired?.tone === 'warn' && styles.statusWarn]}>
+      <View style={[styles.status, expired && styles.statusDanger]}>
         <DayDot date={item.expiresOn} size={48} />
         <View style={{ flex: 1 }}>
           <Text style={styles.statusTitle}>
-            {item.dateKind === 'use_by' ? 'Use by' : 'Best before'} {formatLong(item.expiresOn)}
+            Use by {formatLong(item.expiresOn)}
           </Text>
-          <Text style={[styles.statusSub, expired && { color: expired.tone === 'danger' ? colors.danger : colors.warnInk, fontFamily: fonts.semibold }]}>
+          <Text style={[styles.statusSub, expired && { color: colors.danger, fontFamily: fonts.semibold }]}>
             {expired ? expired.text : relativeLabel(item.expiresOn, today)}
           </Text>
           <Txt variant="small" style={{ marginTop: 4 }}>
@@ -99,16 +100,8 @@ export default function ItemScreen() {
         </View>
       </View>
 
-      {/* Freeze / thaw: the quickest way to save food that's about to go off */}
-      {item.place === 'freezer' ? (
-        <Button
-          label="Take out to thaw"
-          icon="water-outline"
-          variant="outline"
-          style={{ marginTop: 12 }}
-          onPress={() => moveItem(item.id, places.find(p => p.key !== 'freezer')?.key ?? 'fridge')}
-        />
-      ) : freezable && !expired && settings.places.includes('freezer') ? (
+      {/* Freezing: the quickest way to save food that's about to go off */}
+      {item.place !== 'freezer' && freezable && !expired && settings.places.includes('freezer') ? (
         // Never suggest freezing food that's already past its date: freezing doesn't make it safe.
         <Button
           label={daysLeft <= 2 ? 'Freeze it before it goes off' : 'Freeze it'}
@@ -124,13 +117,6 @@ export default function ItemScreen() {
         Date on the pack
       </Txt>
       <Card style={{ padding: 12, gap: 12 }}>
-        <Segmented<DateKind>
-          label="Type of date"
-          options={DATE_KINDS.map(k => ({ key: k.key, label: k.label }))}
-          value={item.dateKind}
-          onChange={dateKind => updateItem(item.id, { dateKind })}
-        />
-        <Txt variant="small">{DATE_KINDS.find(k => k.key === item.dateKind)?.hint}</Txt>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Change the date on the pack"
@@ -147,56 +133,61 @@ export default function ItemScreen() {
       </Card>
 
       {/* Opened */}
-      {openable ? (
-        <>
-          <Txt variant="label" style={styles.section}>
-            Opened
-          </Txt>
-          <Card style={{ padding: 12, gap: 12 }}>
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowStrong}>{item.openedOn ? openedAgo(item.openedOn, today) : 'Not opened yet'}</Text>
-                <Txt variant="small">Opened food keeps fewer days than the pack says</Txt>
-              </View>
-              <Toggle value={!!item.openedOn} onValueChange={on => updateItem(item.id, { openedOn: on ? today : undefined })} label="Already opened" />
+      <Txt variant="label" style={styles.section}>
+        Opened
+      </Txt>
+      <Card style={{ padding: 12, gap: 12 }}>
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowStrong}>{item.openedOn ? openedAgo(item.openedOn, today) : 'Not opened yet'}</Text>
+            <Txt variant="small">Once opened, most food only keeps a few days</Txt>
+          </View>
+          <Toggle value={!!item.openedOn} onValueChange={on => updateItem(item.id, { openedOn: on ? today : undefined })} label="Already opened" />
+        </View>
+        {item.openedOn ? (
+          <>
+            <View style={styles.chips}>
+              {[
+                { label: 'Today', iso: today },
+                { label: 'Yesterday', iso: yesterday },
+                { label: '2 days ago', iso: twoDaysAgo },
+              ].map(c => (
+                <Choice key={c.label} selected={item.openedOn === c.iso} onPress={() => setOpenedOn(c.iso)} style={styles.chip}>
+                  <Text style={styles.chipText}>{c.label}</Text>
+                </Choice>
+              ))}
+              <Choice
+                selected={!quickOpened.includes(item.openedOn)}
+                onPress={() => setEditing(editing === 'opened' ? null : 'opened')}
+                style={styles.chip}
+              >
+                <Text style={styles.chipText}>{!quickOpened.includes(item.openedOn) ? formatShort(item.openedOn) : 'Earlier…'}</Text>
+              </Choice>
             </View>
-            {item.openedOn ? (
-              <>
-                <View style={styles.chips}>
-                  {[
-                    { label: 'Today', iso: today },
-                    { label: 'Yesterday', iso: yesterday },
-                    { label: '2 days ago', iso: twoDaysAgo },
-                  ].map(c => (
-                    <Choice key={c.label} selected={item.openedOn === c.iso} onPress={() => setOpenedOn(c.iso)} style={styles.chip}>
-                      <Text style={styles.chipText}>{c.label}</Text>
-                    </Choice>
-                  ))}
-                  <Choice
-                    selected={!quickOpened.includes(item.openedOn)}
-                    onPress={() => setEditing(editing === 'opened' ? null : 'opened')}
-                    style={styles.chip}
-                  >
-                    <Text style={styles.chipText}>{!quickOpened.includes(item.openedOn) ? formatShort(item.openedOn) : 'Earlier…'}</Text>
-                  </Choice>
-                </View>
-                {editing === 'opened' ? <CalendarPicker value={item.openedOn} today={today} onChange={setOpenedOn} /> : null}
-                <View style={styles.switchRow}>
-                  <Text style={[styles.rowStrong, { flex: 1 }]}>Keeps once opened</Text>
-                  <Stepper
-                    label="Days"
-                    value={item.openedDays ?? 4}
-                    min={1}
-                    max={60}
-                    format={v => `${v} day${v === 1 ? '' : 's'}`}
-                    onChange={openedDays => updateItem(item.id, { openedDays })}
-                  />
-                </View>
-              </>
+            {editing === 'opened' ? <CalendarPicker value={item.openedOn} today={today} onChange={setOpenedOn} /> : null}
+            <View style={styles.switchRow}>
+              <Text style={[styles.rowStrong, { flex: 1 }]}>Eat within</Text>
+              <Stepper
+                label="Days"
+                value={item.openedDays ?? openedDaysFor(item.name, item.category)}
+                min={1}
+                max={60}
+                format={v => `${v} day${v === 1 ? '' : 's'}`}
+                onChange={openedDays => updateItem(item.id, { openedDays })}
+              />
+            </View>
+            {openedEnd ? (
+              <Txt variant="small">
+                {item.place === 'freezer'
+                  ? 'It’s in the freezer, so this only counts once you take it out.'
+                  : openedEnd <= item.printedDate
+                    ? `So eat it by ${formatLong(openedEnd)}.`
+                    : `The pack date (${formatShort(item.printedDate)}) comes sooner, so that’s the one that counts.`}
+              </Txt>
             ) : null}
-          </Card>
-        </>
-      ) : null}
+          </>
+        ) : null}
+      </Card>
 
       {/* Place */}
       <Txt variant="label" style={styles.section}>
@@ -274,7 +265,6 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   statusDanger: { borderColor: colors.danger, backgroundColor: colors.dangerWash },
-  statusWarn: { borderColor: colors.warn, backgroundColor: colors.warnWash },
   statusTitle: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 24, color: colors.ink },
   statusSub: { fontFamily: fonts.regular, fontSize: 15, color: colors.ink2, marginTop: 1 },
   section: { marginTop: 22, marginBottom: 8 },

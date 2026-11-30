@@ -69,10 +69,7 @@ export function digestFor(day: string, items: Item[], warnDayBefore: boolean, is
   const tomorrow = warnDayBefore ? active.filter(i => i.expiresOn === addDays(day, 1)) : [];
   if (overdue.length === 0 && due.length === 0 && tomorrow.length === 0) return null;
   const parts: string[] = [];
-  const pastUseBy = overdue.filter(i => i.dateKind === 'use_by' || i.expiryReason !== 'printed');
-  const pastBestBefore = overdue.filter(i => !pastUseBy.includes(i));
-  if (pastUseBy.length) parts.push(`Past use-by, don’t eat: ${list(pastUseBy.map(i => i.name.toLowerCase()))}.`);
-  if (pastBestBefore.length) parts.push(`Check before eating: ${list(pastBestBefore.map(i => i.name.toLowerCase()))}.`);
+  if (overdue.length) parts.push(`Past its date: ${list(overdue.map(i => i.name.toLowerCase()))}.`);
   if (due.length) parts.push(`Use today: ${list(due.map(i => i.name.toLowerCase()))}.`);
   if (tomorrow.length) parts.push(`Tomorrow: ${list(tomorrow.map(i => i.name.toLowerCase()))}.`);
   const title = due.length

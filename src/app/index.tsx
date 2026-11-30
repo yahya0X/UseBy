@@ -11,7 +11,7 @@ import { COMMON_FOODS, PLACES, type Place } from '@/lib/shelfLife';
 import { activeItems, useStore, type Item } from '@/lib/store';
 import { colors, fonts, gutter } from '@/theme';
 
-type Tone = 'danger' | 'warn' | undefined;
+type Tone = 'danger' | undefined;
 type Group = { key: string; title: string; sub?: string; items: Item[]; tone?: Tone };
 
 function groupItems(items: Item[], today: string): Group[] {
@@ -23,8 +23,7 @@ function groupItems(items: Item[], today: string): Group[] {
   for (const item of items) {
     const n = daysBetween(today, item.expiresOn);
     const past = expiredMessage(item, today);
-    if (past?.tone === 'danger') add('past-useby', 'Past use-by date', item, 'don’t eat', 'danger');
-    else if (past) add('past-bb', 'Best before passed', item, 'check before eating', 'warn');
+    if (past) add('past', 'Past its date', item, 'if in doubt, throw it out', 'danger');
     else if (n === 0) add('today', 'Today', item);
     else if (n === 1) add('tomorrow', 'Tomorrow', item);
     else if (n < 7) add(item.expiresOn, weekdayName(item.expiresOn), item, `in ${n} days`);
@@ -82,8 +81,7 @@ export default function UseSoon() {
     return { date, count: active.filter(it => it.expiresOn === date).length };
   });
 
-  const pastUseBy = active.filter(i => expiredMessage(i, today)?.tone === 'danger').length;
-  const pastBestBefore = active.filter(i => expiredMessage(i, today)?.tone === 'warn').length;
+  const pastDate = active.filter(i => expiredMessage(i, today)).length;
   const todayItems = active.filter(i => i.expiresOn === today);
   const next = active.find(i => i.expiresOn > today);
 
@@ -171,8 +169,7 @@ export default function UseSoon() {
             {active.length > 0 ? (
               <Card style={styles.summary}>
                 <Text style={styles.summaryText}>
-                  {pastUseBy > 0 ? <Text style={[styles.summaryStrong, { color: colors.danger }]}>{pastUseBy} past use-by. </Text> : null}
-                  {pastBestBefore > 0 ? <Text style={[styles.summaryStrong, { color: colors.warnInk }]}>{pastBestBefore} to check. </Text> : null}
+                  {pastDate > 0 ? <Text style={[styles.summaryStrong, { color: colors.danger }]}>{pastDate} past its date. </Text> : null}
                   {todayItems.length > 0 ? (
                     <Text style={styles.summaryStrong}>Use today: {todayItems.map(i => i.name.toLowerCase()).join(', ')}.</Text>
                   ) : (
@@ -249,11 +246,11 @@ export default function UseSoon() {
           {groups.map(g => (
             <View key={g.key} style={{ marginTop: 18 }}>
               <View style={styles.groupHead}>
-                <Text style={[styles.groupTitle, g.tone === 'danger' && { color: colors.danger }, g.tone === 'warn' && { color: colors.warnInk }]}>
+                <Text style={[styles.groupTitle, g.tone === 'danger' && { color: colors.danger }]}>
                   {g.title}
                 </Text>
                 {g.sub ? <Txt variant="small">{g.sub}</Txt> : null}
-                {g.key === 'past-useby' || g.key === 'past-bb' ? (
+                {g.key === 'past' ? (
                   <Pressable accessibilityRole="button" onPress={() => tossAll(g.items)} hitSlop={8} style={{ marginLeft: 'auto' }}>
                     <Text style={styles.clearAll}>{g.items.length > 1 ? 'Throw all out' : 'Throw out'}</Text>
                   </Pressable>
@@ -333,13 +330,13 @@ export default function UseSoon() {
                     {adjusting.name}
                   </Text>
                   <Txt variant="small">
-                    {adjusting.dateKind === 'use_by' ? 'Use by' : 'Best before'} {formatLong(adjusting.expiresOn)}
+                    Use by {formatLong(adjusting.expiresOn)}
                   </Txt>
                 </View>
               </View>
-              {adjusting.dateKind === 'use_by' && adjusting.expiresOn < today ? (
+              {adjusting.expiresOn < today ? (
                 <Txt variant="small" style={{ color: colors.danger, fontFamily: fonts.semibold }}>
-                  This is past its use-by date. Only add days if the date was entered wrong.
+                  This is past its date. Only add days if the date was entered wrong.
                 </Txt>
               ) : null}
               <View style={styles.sheetRow}>

@@ -2,7 +2,7 @@ import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'r
 import { router } from 'expo-router';
 import { Button, Card, Choice, DayDot, Icon, NavHeader, Screen, Segmented, Stepper, Toggle, Txt } from '@/components/ui';
 import { addDays, formatLong, relativeLabel } from '@/lib/dates';
-import { PLACES, canBeOpened, openedDaysFor, type Place } from '@/lib/shelfLife';
+import { PLACES, openedDaysFor, type Place } from '@/lib/shelfLife';
 import { itemFromDraft, useStore } from '@/lib/store';
 import { colors, fonts } from '@/theme';
 
@@ -10,7 +10,6 @@ export default function Confirm() {
   const { draft, setDraft, addItems, resetDraft, settings, showNotice, today } = useStore();
   const firstRun = !settings.onboarded;
   const preview = draft.printedDate ? itemFromDraft(draft, today) : undefined;
-  const openable = canBeOpened(draft.name, draft.category);
   const openedDays = draft.openedDays ?? openedDaysFor(draft.name, draft.category);
   const places = PLACES.filter(p => settings.places.includes(p.key) || p.key === draft.place);
   const openedChoices = [
@@ -32,8 +31,10 @@ export default function Confirm() {
     preview?.expiryReason === 'frozen'
       ? 'Freezing extends it to about 3 months'
       : preview?.expiryReason === 'opened'
-        ? `Shortened: opened food keeps about ${openedDays} days`
-        : null;
+        ? `Opened, so eat within ${openedDays} day${openedDays === 1 ? '' : 's'}`
+        : preview?.openedOn
+          ? 'The pack date is sooner than that, so it counts'
+          : null;
 
   return (
     <Screen header={<NavHeader />} footer={<Button label="Save item" icon="check" disabled={!draft.name.trim() || !preview} onPress={save} />}>
@@ -66,7 +67,7 @@ export default function Confirm() {
         <Pressable accessibilityRole="button" accessibilityLabel="Change date" onPress={() => router.back()} style={styles.row}>
           {preview ? <DayDot date={preview.expiresOn} /> : null}
           <View style={{ flex: 1 }}>
-            <Txt variant="small">{preview?.dateKind === 'use_by' ? 'Use by' : 'Best before'}</Txt>
+            <Txt variant="small">Use by</Txt>
             <Text style={styles.rowStrong}>
               {preview ? `${formatLong(preview.expiresOn)} · ${relativeLabel(preview.expiresOn, today).toLowerCase()}` : 'Pick a date'}
             </Text>
@@ -85,39 +86,37 @@ export default function Confirm() {
           />
         </View>
 
-        {openable ? (
-          <View style={[styles.row, styles.divider, { flexDirection: 'column', alignItems: 'stretch', gap: 10 }]}>
-            <View style={styles.inline}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowStrong}>Already opened</Text>
-                <Txt variant="small">You can also mark it later from the list</Txt>
-              </View>
-              <Toggle value={!!draft.openedOn} onValueChange={on => setDraft({ openedOn: on ? today : undefined })} label="Already opened" />
+        <View style={[styles.row, styles.divider, { flexDirection: 'column', alignItems: 'stretch', gap: 10 }]}>
+          <View style={styles.inline}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowStrong}>Already opened</Text>
+              <Txt variant="small">You can also mark it later from the list</Txt>
             </View>
-            {draft.openedOn ? (
-              <>
-                <View style={styles.chips}>
-                  {openedChoices.map(c => (
-                    <Choice key={c.label} selected={draft.openedOn === c.iso} onPress={() => setDraft({ openedOn: c.iso })} style={styles.chip}>
-                      <Text style={styles.chipText}>{c.label}</Text>
-                    </Choice>
-                  ))}
-                </View>
-                <View style={styles.inline}>
-                  <Text style={[styles.rowStrong, { flex: 1 }]}>Keeps once opened</Text>
-                  <Stepper
-                    label="Days"
-                    value={openedDays}
-                    min={1}
-                    max={60}
-                    format={v => `${v} day${v === 1 ? '' : 's'}`}
-                    onChange={v => setDraft({ openedDays: v })}
-                  />
-                </View>
-              </>
-            ) : null}
+            <Toggle value={!!draft.openedOn} onValueChange={on => setDraft({ openedOn: on ? today : undefined })} label="Already opened" />
           </View>
-        ) : null}
+          {draft.openedOn ? (
+            <>
+              <View style={styles.chips}>
+                {openedChoices.map(c => (
+                  <Choice key={c.label} selected={draft.openedOn === c.iso} onPress={() => setDraft({ openedOn: c.iso })} style={styles.chip}>
+                    <Text style={styles.chipText}>{c.label}</Text>
+                  </Choice>
+                ))}
+              </View>
+              <View style={styles.inline}>
+                <Text style={[styles.rowStrong, { flex: 1 }]}>Eat within</Text>
+                <Stepper
+                  label="Days"
+                  value={openedDays}
+                  min={1}
+                  max={60}
+                  format={v => `${v} day${v === 1 ? '' : 's'}`}
+                  onChange={v => setDraft({ openedDays: v })}
+                />
+              </View>
+            </>
+          ) : null}
+        </View>
       </Card>
 
       <Txt variant="label" style={{ marginTop: 20, marginBottom: 8 }}>

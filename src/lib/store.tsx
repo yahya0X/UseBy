@@ -6,7 +6,7 @@ import 'expo-sqlite/localStorage/install';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { addDays, daysBetween, todayISO, type ISODate } from './dates';
 import { computeExpiry, type ExpiryReason } from './expiry';
-import { defaultDateKind, openedDaysFor, thawDaysFor, type DateKind, type Place } from './shelfLife';
+import { openedDaysFor, type Place } from './shelfLife';
 
 export type ItemStatus = 'active' | 'used' | 'tossed';
 
@@ -20,15 +20,12 @@ export type Item = {
   imageUrl?: string;
   count: number;
   place: Place;
-  dateKind: DateKind;
   /** The date on the pack (or the estimate for fresh food). Never overwritten by rules. */
   printedDate: ISODate;
   openedOn?: ISODate;
   openedDays?: number;
   frozenOn?: ISODate;
-  thawedOn?: ISODate;
-  thawDays?: number;
-  /** The real date after opened / freezer / thaw rules. Derived, kept for sorting. */
+  /** The real date after the opened and freezer rules. Derived, kept for sorting. */
   expiresOn: ISODate;
   expiryReason: ExpiryReason;
   addedOn: ISODate;
@@ -46,7 +43,6 @@ export type SavedProduct = {
   category?: string;
   place: Place;
   imageUrl?: string;
-  dateKind: DateKind;
   /** Days between adding it and its printed date last time. */
   shelfDays?: number;
 };
@@ -70,7 +66,6 @@ export type Draft = {
   barcode?: string;
   imageUrl?: string;
   place: Place;
-  dateKind?: DateKind;
   printedDate?: ISODate;
   openedOn?: ISODate;
   openedDays?: number;
@@ -122,13 +117,10 @@ function migrateItem(raw: Partial<Item>): Item {
     imageUrl: raw.imageUrl,
     count: raw.count ?? 1,
     place: raw.place ?? 'fridge',
-    dateKind: raw.dateKind ?? defaultDateKind(raw.name ?? '', raw.category),
     printedDate: raw.printedDate ?? raw.expiresOn ?? todayISO(),
     openedOn: raw.openedOn,
     openedDays: raw.openedDays,
-    frozenOn: raw.frozenOn,
-    thawedOn: raw.thawedOn,
-    thawDays: raw.thawDays,
+    frozenOn: raw.place === 'freezer' ? raw.frozenOn : undefined,
     addedOn: raw.addedOn ?? todayISO(),
     status: raw.status ?? 'active',
     closedOn: raw.closedOn,
@@ -190,7 +182,6 @@ export function itemFromDraft(x: Draft, today: ISODate): Item {
     imageUrl: x.imageUrl,
     count: Math.max(1, x.count),
     place: x.place,
-    dateKind: x.dateKind ?? defaultDateKind(x.name, x.category),
     printedDate: x.printedDate ?? addDays(today, 3),
     openedOn: x.openedOn,
     openedDays: x.openedOn ? (x.openedDays ?? openedDaysFor(x.name, x.category)) : undefined,
@@ -201,7 +192,7 @@ export function itemFromDraft(x: Draft, today: ISODate): Item {
 }
 
 /** Fields the item screen may change directly. */
-export type ItemPatch = Partial<Pick<Item, 'name' | 'count' | 'dateKind' | 'printedDate' | 'openedOn' | 'openedDays'>>;
+export type ItemPatch = Partial<Pick<Item, 'name' | 'count' | 'printedDate' | 'openedOn' | 'openedDays'>>;
 
 type Store = Data & {
   today: ISODate;
@@ -268,7 +259,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           category: it.category,
           place: it.place,
           imageUrl: it.imageUrl,
-          dateKind: it.dateKind,
           shelfDays: Math.max(0, daysBetween(t, it.printedDate)),
         };
       }
@@ -289,16 +279,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const moveItem = useCallback((id: string, place: Place) => {
     const t = todayISO();
-    mapItem(id, i => {
-      if (i.place === place) return i;
-      if (place === 'freezer') return withExpiry({ ...i, place, frozenOn: t, thawedOn: undefined, thawDays: undefined });
-      if (i.place === 'freezer' && i.frozenOn && i.expiryReason === 'frozen') {
-        // Out of the freezer: it's thawing now and should be eaten soon.
-        // (Food frozen after its date never got extended, so it keeps its old date.)
-        return withExpiry({ ...i, place, frozenOn: undefined, thawedOn: t, thawDays: thawDaysFor(i.name, i.category) });
-      }
-      return withExpiry({ ...i, place, frozenOn: undefined });
-    });
+    // Into the freezer: the clock pauses from today. Out of it: back to the
+    // normal rules (pack date, or the opened date if that's sooner).
+    mapItem(id, i => (i.place === place ? i : withExpiry({ ...i, place, frozenOn: place === 'freezer' ? t : undefined })));
   }, []);
 
   const extendItem = useCallback((id: string, days: number) => {
@@ -311,8 +294,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             openedDays: (i.openedDays ?? 0) + days,
             printedDate: i.printedDate < addDays(i.expiresOn, days) ? addDays(i.expiresOn, days) : i.printedDate,
           });
-        case 'thawed':
-          return withExpiry({ ...i, thawDays: (i.thawDays ?? 2) + days });
         case 'frozen':
           return withExpiry({ ...i, frozenOn: addDays(i.frozenOn!, days) });
         default:

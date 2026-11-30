@@ -52,7 +52,7 @@ export function ItemRow({
 
   const meta = [
     showDate ? formatShort(item.expiresOn) : null,
-    item.expiryReason === 'thawed' ? 'Thawed' : place,
+    place,
     item.openedOn && item.place !== 'freezer' ? openedAgo(item.openedOn, today) : null,
     item.count > 1 ? `×${item.count}` : item.quantity,
   ]
@@ -114,7 +114,7 @@ export function ItemRow({
 
       <Animated.View
         {...pan.panHandlers}
-        style={[styles.row, expired?.tone === 'danger' && styles.danger, expired?.tone === 'warn' && styles.warn, { transform: [{ translateX: dx }] }]}
+        style={[styles.row, expired && styles.danger, { transform: [{ translateX: dx }] }]}
       >
         <Pressable
           accessibilityRole="button"
@@ -133,7 +133,7 @@ export function ItemRow({
             <Text
               style={[
                 styles.meta,
-                expired && { color: expired.tone === 'danger' ? colors.danger : colors.warnInk, fontFamily: fonts.semibold },
+                expired && { color: colors.danger, fontFamily: fonts.semibold },
               ]}
               numberOfLines={1}
             >

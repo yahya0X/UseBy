@@ -2,17 +2,11 @@
 // General guidance only: always trust the printed date and your senses.
 
 export type Place = 'fridge' | 'freezer' | 'pantry';
-export type DateKind = 'best_before' | 'use_by';
 
 export const PLACES: { key: Place; label: string; icon: string; hint: string }[] = [
   { key: 'fridge', label: 'Fridge', icon: 'fridge-outline', hint: 'Dairy, meat, veg, leftovers' },
   { key: 'freezer', label: 'Freezer', icon: 'snowflake', hint: 'Move food here and its date extends automatically' },
   { key: 'pantry', label: 'Pantry', icon: 'package-variant-closed', hint: 'Bread, tins, cereal, snacks' },
-];
-
-export const DATE_KINDS: { key: DateKind; label: string; hint: string }[] = [
-  { key: 'best_before', label: 'Best before', hint: 'About quality. Often still fine after; check it first.' },
-  { key: 'use_by', label: 'Use by', hint: 'About safety. Don’t eat it after this date.' },
 ];
 
 export type CommonFood = { name: string; days: number; place: Place };
@@ -43,16 +37,6 @@ const has = (text: string, words: string) => new RegExp(`\\b(${words})s?\\b`, 'i
 
 // Long-life or sweet things whose names contain "milk", "cream" etc.
 const LONG_LIFE = 'chocolate|biscuit|cookie|cereal|powder|crisps|chips|candy|sweets|cracker';
-// Food where "opened" has no meaning: whole loose fruit and veg, eggs, bread, cooked leftovers.
-// Anything that comes in a bag or pack (peas, spinach, salad, frozen food) can be opened.
-const NOT_OPENABLE =
-  'banana|avocado|tomato|apple|orange|lemon|lime|pear|potato|onion|egg|bread|leftover|leftovers|grape|cucumber|pepper|carrot';
-
-/** Whether "Already opened" makes sense for this food. */
-export function canBeOpened(name: string, _category?: string): boolean {
-  return !has(name, NOT_OPENABLE);
-}
-
 /** Days a product usually keeps once opened. Category first, then whole words in the name. */
 export function openedDaysFor(name: string, category?: string): number {
   switch (category) {
@@ -75,18 +59,6 @@ export function openedDaysFor(name: string, category?: string): number {
   if (has(name, 'ham|bacon|salami|chicken|turkey|beef|pork|mince|sausage')) return 2;
   if (has(name, 'fish|salmon|tuna|prawn|shrimp')) return 1;
   return 4;
-}
-
-/** Meat, fish and leftovers carry safety dates; most other food carries quality dates. */
-export function defaultDateKind(name: string, category?: string): DateKind {
-  if (category === 'Meat' || category === 'Fish') return 'use_by';
-  if (has(name, 'chicken|turkey|beef|pork|mince|sausage|fish|salmon|prawn|shrimp|leftover|leftovers')) return 'use_by';
-  return 'best_before';
-}
-
-/** Once thawed, food should be eaten soon: meat and fish faster. */
-export function thawDaysFor(name: string, category?: string): number {
-  return defaultDateKind(name, category) === 'use_by' ? 1 : 2;
 }
 
 /** Freezing is worth suggesting for food that freezes well. */

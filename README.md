@@ -37,7 +37,7 @@ Good for checking screens. The camera may not work, and reminders are phone-only
 | Onboarding, lists, item screen, shopping, settings | Yes | Yes | Yes |
 | Barcode scanning + Open Food Facts lookup | Yes | Yes | Depends on browser camera |
 | Remembered products (instant, offline) | Yes | Yes | Yes |
-| Best before / Use by, opened, freeze and thaw rules | Yes | Yes | Yes |
+| Opened and freezer date rules | Yes | Yes | Yes |
 | Daily reminder notification | Yes | Yes | No |
 | Reading the printed date with the camera | No (button hidden) | Yes | No |
 
@@ -63,15 +63,17 @@ The camera + ML Kit part has not been tested on a device yet.
 
 ## How dates work
 
-Each item keeps the **date on the pack** separately from **when it was opened**,
-**frozen** or **thawed**. The real date is worked out from those
-(`src/lib/expiry.ts`), so changing or undoing any of them never loses the pack date:
+Each item keeps the **date on the pack** separately from **when it was opened**
+and **when it went in the freezer**. The real date is worked out from those
+(`src/lib/expiry.ts`), so changing or undoing any of them never loses the pack date.
+There's one kind of date: use by and best before are treated the same.
 
-- **Opened:** counted from the day it was opened, never later than the pack date.
-- **Frozen:** about 3 months from the day it went in the freezer.
-- **Thawed:** 1 day for meat and fish, 2 for everything else; the old date no longer applies.
-- **Best before** (quality) past its date shows amber, "check it first".
-  **Use by** (safety), opened or thawed food past its date shows red, "don't eat it".
+1. Start from the date on the pack.
+2. **Opened:** eat within N days of opening (you can change N), or by the pack date if that's sooner.
+3. **In the freezer:** keeps about 3 months from the day it went in, if it went in on or before its date.
+   Move it out (change "Kept in") and rules 1 and 2 apply again.
+
+Food past its date shows red: "if in doubt, throw it out".
 
 ## Commands
 

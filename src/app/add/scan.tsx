@@ -54,7 +54,6 @@ export default function Scan() {
       barcode: p.barcode,
       imageUrl: p.imageUrl,
       place: settings.places.includes(p.place) ? p.place : defaultPlace,
-      dateKind: saved?.dateKind,
       rememberedDays: saved?.shelfDays,
     });
     router.push('/add/date');
