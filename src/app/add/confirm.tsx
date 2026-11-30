@@ -1,8 +1,8 @@
 import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Card, Choice, DayDot, Icon, NavHeader, Screen, Segmented, Stepper, Toggle, Txt } from '@/components/ui';
-import { addDays, formatLong, relativeLabel } from '@/lib/dates';
-import { PLACES, openedDaysFor, type Place } from '@/lib/shelfLife';
+import { Button, Card, DayDot, Icon, NavHeader, Screen, Segmented, Stepper, Txt } from '@/components/ui';
+import { formatLong, relativeLabel } from '@/lib/dates';
+import { PLACES, type Place } from '@/lib/shelfLife';
 import { itemFromDraft, useStore } from '@/lib/store';
 import { colors, fonts } from '@/theme';
 
@@ -10,14 +10,7 @@ export default function Confirm() {
   const { draft, setDraft, addItems, resetDraft, settings, showNotice, today } = useStore();
   const firstRun = !settings.onboarded;
   const preview = draft.printedDate ? itemFromDraft(draft, today) : undefined;
-  const openedDays = draft.openedDays ?? openedDaysFor(draft.name, draft.category);
   const places = PLACES.filter(p => settings.places.includes(p.key) || p.key === draft.place);
-  const openedChoices = [
-    { label: 'Today', iso: today },
-    { label: 'Yesterday', iso: addDays(today, -1) },
-    { label: '2 days ago', iso: addDays(today, -2) },
-    { label: '3 days ago', iso: addDays(today, -3) },
-  ];
 
   const save = () => {
     addItems([draft]);
@@ -27,14 +20,7 @@ export default function Confirm() {
     else router.dismissTo('/');
   };
 
-  const reasonNote =
-    preview?.expiryReason === 'frozen'
-      ? 'Freezing extends it to about 3 months'
-      : preview?.expiryReason === 'opened'
-        ? `Opened, so eat within ${openedDays} day${openedDays === 1 ? '' : 's'}`
-        : preview?.openedOn
-          ? 'The pack date is sooner than that, so it counts'
-          : null;
+  const reasonNote = preview?.expiryReason === 'frozen' ? 'Freezing extends it to about 3 months' : null;
 
   return (
     <Screen header={<NavHeader />} footer={<Button label="Save item" icon="check" disabled={!draft.name.trim() || !preview} onPress={save} />}>
@@ -86,37 +72,6 @@ export default function Confirm() {
           />
         </View>
 
-        <View style={[styles.row, styles.divider, { flexDirection: 'column', alignItems: 'stretch', gap: 10 }]}>
-          <View style={styles.inline}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.rowStrong}>Already opened</Text>
-              <Txt variant="small">You can also mark it later from the list</Txt>
-            </View>
-            <Toggle value={!!draft.openedOn} onValueChange={on => setDraft({ openedOn: on ? today : undefined })} label="Already opened" />
-          </View>
-          {draft.openedOn ? (
-            <>
-              <View style={styles.chips}>
-                {openedChoices.map(c => (
-                  <Choice key={c.label} selected={draft.openedOn === c.iso} onPress={() => setDraft({ openedOn: c.iso })} style={styles.chip}>
-                    <Text style={styles.chipText}>{c.label}</Text>
-                  </Choice>
-                ))}
-              </View>
-              <View style={styles.inline}>
-                <Text style={[styles.rowStrong, { flex: 1 }]}>Eat within</Text>
-                <Stepper
-                  label="Days"
-                  value={openedDays}
-                  min={1}
-                  max={60}
-                  format={v => `${v} day${v === 1 ? '' : 's'}`}
-                  onChange={v => setDraft({ openedDays: v })}
-                />
-              </View>
-            </>
-          ) : null}
-        </View>
       </Card>
 
       <Txt variant="label" style={{ marginTop: 20, marginBottom: 8 }}>
@@ -149,7 +104,4 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: 1, borderTopColor: colors.line },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowStrong: { fontFamily: fonts.bold, fontSize: 17, color: colors.ink },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 999 },
-  chipText: { fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
 });

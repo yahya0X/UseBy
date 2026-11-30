@@ -6,7 +6,7 @@ import 'expo-sqlite/localStorage/install';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { addDays, daysBetween, todayISO, type ISODate } from './dates';
 import { computeExpiry, type ExpiryReason } from './expiry';
-import { openedDaysFor, type Place } from './shelfLife';
+import { type Place } from './shelfLife';
 
 export type ItemStatus = 'active' | 'used' | 'tossed';
 
@@ -22,10 +22,8 @@ export type Item = {
   place: Place;
   /** The date on the pack (or the estimate for fresh food). Never overwritten by rules. */
   printedDate: ISODate;
-  openedOn?: ISODate;
-  openedDays?: number;
   frozenOn?: ISODate;
-  /** The real date after the opened and freezer rules. Derived, kept for sorting. */
+  /** The real date after the freezer rule. Derived, kept for sorting. */
   expiresOn: ISODate;
   expiryReason: ExpiryReason;
   addedOn: ISODate;
@@ -67,8 +65,6 @@ export type Draft = {
   imageUrl?: string;
   place: Place;
   printedDate?: ISODate;
-  openedOn?: ISODate;
-  openedDays?: number;
   count: number;
   /** Shelf life remembered from the last time this barcode was added. */
   rememberedDays?: number;
@@ -118,8 +114,6 @@ function migrateItem(raw: Partial<Item>): Item {
     count: raw.count ?? 1,
     place: raw.place ?? 'fridge',
     printedDate: raw.printedDate ?? raw.expiresOn ?? todayISO(),
-    openedOn: raw.openedOn,
-    openedDays: raw.openedDays,
     frozenOn: raw.place === 'freezer' ? raw.frozenOn : undefined,
     addedOn: raw.addedOn ?? todayISO(),
     status: raw.status ?? 'active',
@@ -183,8 +177,6 @@ export function itemFromDraft(x: Draft, today: ISODate): Item {
     count: Math.max(1, x.count),
     place: x.place,
     printedDate: x.printedDate ?? addDays(today, 3),
-    openedOn: x.openedOn,
-    openedDays: x.openedOn ? (x.openedDays ?? openedDaysFor(x.name, x.category)) : undefined,
     frozenOn: x.place === 'freezer' ? today : undefined,
     addedOn: today,
     status: 'active',
@@ -192,7 +184,7 @@ export function itemFromDraft(x: Draft, today: ISODate): Item {
 }
 
 /** Fields the item screen may change directly. */
-export type ItemPatch = Partial<Pick<Item, 'name' | 'count' | 'printedDate' | 'openedOn' | 'openedDays'>>;
+export type ItemPatch = Partial<Pick<Item, 'name' | 'count' | 'printedDate'>>;
 
 type Store = Data & {
   today: ISODate;
@@ -267,33 +259,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateItem = useCallback((id: string, patch: ItemPatch) => {
-    mapItem(id, i => {
-      const next: Item = { ...i, ...patch };
-      if ('openedOn' in patch) {
-        // Turning "opened" on picks a sensible number of days; turning it off clears them.
-        next.openedDays = patch.openedOn ? (patch.openedDays ?? i.openedDays ?? openedDaysFor(i.name, i.category)) : undefined;
-      }
-      return withExpiry(next);
-    });
+    mapItem(id, i => withExpiry({ ...i, ...patch }));
   }, []);
 
   const moveItem = useCallback((id: string, place: Place) => {
     const t = todayISO();
-    // Into the freezer: the clock pauses from today. Out of it: back to the
-    // normal rules (pack date, or the opened date if that's sooner).
+    // Into the freezer: the clock pauses from today. Out of it: back to the pack date.
     mapItem(id, i => (i.place === place ? i : withExpiry({ ...i, place, frozenOn: place === 'freezer' ? t : undefined })));
   }, []);
 
   const extendItem = useCallback((id: string, days: number) => {
     mapItem(id, i => {
       switch (i.expiryReason) {
-        case 'opened':
-          // Also move the pack date if it would otherwise cap the new date.
-          return withExpiry({
-            ...i,
-            openedDays: (i.openedDays ?? 0) + days,
-            printedDate: i.printedDate < addDays(i.expiresOn, days) ? addDays(i.expiresOn, days) : i.printedDate,
-          });
         case 'frozen':
           return withExpiry({ ...i, frozenOn: addDays(i.frozenOn!, days) });
         default:

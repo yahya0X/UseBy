@@ -4,29 +4,16 @@
 import { daysBetween, formatShort, type ISODate } from './dates';
 import type { Item } from './store';
 
-const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
-
-export function openedAgo(openedOn: ISODate, today: ISODate): string {
-  const n = daysBetween(openedOn, today);
-  if (n <= 0) return 'Opened today';
-  if (n === 1) return 'Opened yesterday';
-  return `Opened ${n} days ago`;
-}
-
 /** Why the item has the date it has. */
-export function describeExpiry(item: Item, today: ISODate): string {
+export function describeExpiry(item: Item): string {
   switch (item.expiryReason) {
-    case 'opened':
-      return `${openedAgo(item.openedOn!, today)}, so eat it within ${days(item.openedDays ?? 0)}. The pack says ${formatShort(item.printedDate)}.`;
     case 'frozen':
       return `Frozen on ${formatShort(item.frozenOn!)}; keeps about 3 months in the freezer. Pack date: ${formatShort(item.printedDate)}.`;
     default:
       if (item.place === 'freezer' && item.frozenOn && item.frozenOn > item.expiresOn) {
         return 'It was already past its date when it went in the freezer, so freezing doesn’t extend it.';
       }
-      return item.openedOn
-        ? `${openedAgo(item.openedOn, today)}, but the pack date comes sooner, so that’s the one that counts.`
-        : 'The date printed on the pack.';
+      return 'The date printed on the pack.';
   }
 }
 

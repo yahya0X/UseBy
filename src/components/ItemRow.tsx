@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fonts } from '@/theme';
 import { daysBetween, formatShort, type ISODate } from '@/lib/dates';
-import { expiredMessage, openedAgo } from '@/lib/describe';
+import { expiredMessage } from '@/lib/describe';
 import { PLACES, canFreeze } from '@/lib/shelfLife';
 import type { Item } from '@/lib/store';
 import { DayDot, Icon, type IconName } from './ui';
@@ -53,7 +53,6 @@ export function ItemRow({
   const meta = [
     showDate ? formatShort(item.expiresOn) : null,
     place,
-    item.openedOn && item.place !== 'freezer' ? openedAgo(item.openedOn, today) : null,
     item.count > 1 ? `×${item.count}` : item.quantity,
   ]
     .filter(Boolean)

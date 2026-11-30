@@ -37,7 +37,7 @@ Good for checking screens. The camera may not work, and reminders are phone-only
 | Onboarding, lists, item screen, shopping, settings | Yes | Yes | Yes |
 | Barcode scanning + Open Food Facts lookup | Yes | Yes | Depends on browser camera |
 | Remembered products (instant, offline) | Yes | Yes | Yes |
-| Opened and freezer date rules | Yes | Yes | Yes |
+| Freezer date rule | Yes | Yes | Yes |
 | Daily reminder notification | Yes | Yes | No |
 | Reading the printed date with the camera | No (button hidden) | Yes | No |
 
@@ -63,15 +63,13 @@ The camera + ML Kit part has not been tested on a device yet.
 
 ## How dates work
 
-Each item keeps the **date on the pack** separately from **when it was opened**
-and **when it went in the freezer**. The real date is worked out from those
+Each item keeps the **date on the pack** separately from **when it went in the freezer**. The real date is worked out from those
 (`src/lib/expiry.ts`), so changing or undoing any of them never loses the pack date.
 There's one kind of date: use by and best before are treated the same.
 
 1. Start from the date on the pack.
-2. **Opened:** eat within N days of opening (you can change N), or by the pack date if that's sooner.
-3. **In the freezer:** keeps about 3 months from the day it went in, if it went in on or before its date.
-   Move it out (change "Kept in") and rules 1 and 2 apply again.
+2. **In the freezer:** keeps about 3 months from the day it went in, if it went in on or before its date.
+   Move it out (change "Kept in") and it's back to the pack date.
 
 Food past its date shows red: "if in doubt, throw it out".
 

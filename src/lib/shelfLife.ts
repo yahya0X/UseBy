@@ -35,32 +35,6 @@ export const FREEZER_DAYS = 90;
 
 const has = (text: string, words: string) => new RegExp(`\\b(${words})s?\\b`, 'i').test(text);
 
-// Long-life or sweet things whose names contain "milk", "cream" etc.
-const LONG_LIFE = 'chocolate|biscuit|cookie|cereal|powder|crisps|chips|candy|sweets|cracker';
-/** Days a product usually keeps once opened. Category first, then whole words in the name. */
-export function openedDaysFor(name: string, category?: string): number {
-  switch (category) {
-    case 'Dairy':
-      return has(name, 'cheese') ? 10 : 5;
-    case 'Meat':
-      return 2;
-    case 'Fish':
-      return 1;
-    case 'Drinks':
-      return has(name, 'juice|smoothie|milk') ? 5 : 30;
-    case 'Bakery':
-      return 4;
-    case 'Cupboard':
-      return has(name, 'sauce|pesto|salsa|soup|hummus') ? 5 : 30;
-  }
-  if (has(name, LONG_LIFE)) return 30;
-  if (has(name, 'cheese')) return 10;
-  if (has(name, 'yogurt|yoghurt|milk|cream|juice|soup|sauce|hummus|pesto')) return 5;
-  if (has(name, 'ham|bacon|salami|chicken|turkey|beef|pork|mince|sausage')) return 2;
-  if (has(name, 'fish|salmon|tuna|prawn|shrimp')) return 1;
-  return 4;
-}
-
 /** Freezing is worth suggesting for food that freezes well. */
 export function canFreeze(name: string, category?: string): boolean {
   if (category === 'Frozen') return false;

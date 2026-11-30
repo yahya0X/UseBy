@@ -226,7 +226,7 @@ export default function UseSoon() {
               <Text style={styles.tipTitle}>Quick tip</Text>
               <View style={styles.tipRow}>
                 <Icon name="gesture-tap" size={20} />
-                <Txt variant="small" style={styles.tipText}>Tap a food to change its date, mark it opened, or freeze it.</Txt>
+                <Txt variant="small" style={styles.tipText}>Tap a food to change its date or freeze it.</Txt>
               </View>
               <View style={styles.tipRow}>
                 <Icon name="gesture-swipe-right" size={20} />
