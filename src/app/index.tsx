@@ -9,29 +9,9 @@ import { Button, Card, Choice, DayDot, Icon, IconButton, Input, TextLink, Txt } 
 import { addDays, daysBetween, formatLong, formatShort, weekdayName } from '@/lib/dates';
 import { expiredMessage } from '@/lib/describe';
 import { COMMON_FOODS, PLACES, type Place } from '@/lib/shelfLife';
+import { groupItems } from '@/lib/model';
 import { activeItems, useStore, type Item } from '@/lib/store';
 import { colors, fonts, gutter } from '@/theme';
-
-type Tone = 'danger' | undefined;
-type Group = { key: string; title: string; sub?: string; items: Item[]; tone?: Tone };
-
-function groupItems(items: Item[], today: string): Group[] {
-  const groups = new Map<string, Group>();
-  const add = (key: string, title: string, item: Item, sub?: string, tone?: Tone) => {
-    if (!groups.has(key)) groups.set(key, { key, title, sub, items: [], tone });
-    groups.get(key)!.items.push(item);
-  };
-  for (const item of items) {
-    const n = daysBetween(today, item.expiresOn);
-    const past = expiredMessage(item, today);
-    if (past) add('past', 'Past its date', item, 'if in doubt, throw it out', 'danger');
-    else if (n === 0) add('today', 'Today', item);
-    else if (n === 1) add('tomorrow', 'Tomorrow', item);
-    else if (n < 7) add(item.expiresOn, weekdayName(item.expiresOn), item, `in ${n} days`);
-    else add('later', 'Later', item);
-  }
-  return [...groups.values()];
-}
 
 type Undo = { before: Item[]; text: string; offerList: boolean };
 

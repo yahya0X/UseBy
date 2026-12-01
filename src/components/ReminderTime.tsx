@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Choice, Segmented, Txt } from '@/components/ui';
-import { REMINDER_TIMES, timeLabel } from '@/lib/reminders';
+import { REMINDER_TIMES, parseTime, timeLabel } from '@/lib/reminderPlan';
 import { colors, fonts, radius } from '@/theme';
 
 type Props = {
@@ -72,13 +72,18 @@ function TimeEntry({ hour, minute, onChange }: { hour: number; minute: number; o
   const [pm, setPm] = useState(hour >= 12);
   const [error, setError] = useState<string | null>(null);
 
+  const [errorField, setErrorField] = useState<'hour' | 'minute' | null>(null);
+
   const apply = (hText: string, mText: string, isPm: boolean) => {
-    const hn = Number(hText);
-    const mn = Number(mText);
-    if (!/^\d{1,2}$/.test(hText) || hn < 1 || hn > 12) return setError('Hour must be from 1 to 12.');
-    if (!/^\d{1,2}$/.test(mText) || mn > 59) return setError('Minutes must be from 00 to 59.');
+    const t = parseTime(hText, mText, isPm);
+    if (!t.ok) {
+      setError(t.error);
+      setErrorField(t.field);
+      return;
+    }
     setError(null);
-    onChange((hn % 12) + (isPm ? 12 : 0), mn);
+    setErrorField(null);
+    onChange(t.hour, t.minute);
   };
 
   const web = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
@@ -97,7 +102,7 @@ function TimeEntry({ hour, minute, onChange }: { hour: number; minute: number; o
           selectTextOnFocus
           accessibilityLabel="Hour"
           maxFontSizeMultiplier={1.3}
-          style={[styles.box, error?.startsWith('Hour') && styles.boxError, web]}
+          style={[styles.box, errorField === 'hour' && styles.boxError, web]}
         />
         <Text style={styles.colon}>:</Text>
         <TextInput
@@ -114,7 +119,7 @@ function TimeEntry({ hour, minute, onChange }: { hour: number; minute: number; o
           selectTextOnFocus
           accessibilityLabel="Minutes"
           maxFontSizeMultiplier={1.3}
-          style={[styles.box, error?.startsWith('Minutes') && styles.boxError, web]}
+          style={[styles.box, errorField === 'minute' && styles.boxError, web]}
         />
         <View style={{ flex: 1 }}>
           <Segmented<'am' | 'pm'>

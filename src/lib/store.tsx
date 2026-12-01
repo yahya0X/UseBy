@@ -4,9 +4,25 @@
 
 import 'expo-sqlite/localStorage/install';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { addDays, daysBetween, todayISO, type ISODate } from './dates';
-import { computeExpiry, type ExpiryReason } from './expiry';
+import { todayISO, type ISODate } from './dates';
+import { type ExpiryReason } from './expiry';
+import {
+  DEFAULT_SETTINGS,
+  extendedBy,
+  itemFromDraft,
+  makeBackup,
+  movedTo,
+  normalizeData,
+  parseBackup,
+  rememberProducts,
+  usedOne,
+  withExpiry,
+  withShoppingAdded,
+} from './model';
 import { type Place } from './shelfLife';
+
+// Kept here so screens can keep importing them from the store.
+export { activeItems, itemFromDraft, withExpiry } from './model';
 
 export type ItemStatus = 'active' | 'used' | 'tossed';
 
@@ -72,7 +88,7 @@ export type Draft = {
   rememberedDays?: number;
 };
 
-type Data = {
+export type Data = {
   items: Item[];
   shopping: ShoppingItem[];
   settings: Settings;
@@ -80,63 +96,15 @@ type Data = {
 };
 
 const KEY = 'useby:v1';
-const DEFAULT_SETTINGS: Settings = {
-  onboarded: false,
-  places: ['fridge', 'freezer', 'pantry'],
-  reminderHour: 18,
-  reminderMinute: 0,
-  warnDayBefore: true,
-  seenRowTip: false,
-};
 export const EMPTY_DRAFT: Draft = { name: '', place: 'fridge', count: 1 };
 
 type Storage = { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
 const storage = (globalThis as unknown as { localStorage?: Storage }).localStorage;
 
-let counter = 0;
-function newId() {
-  return `${Date.now().toString(36)}${(counter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-}
-
-/** Recompute the derived date from the item's inputs. */
-export function withExpiry<T extends Omit<Item, 'expiresOn' | 'expiryReason'>>(x: T): T & Pick<Item, 'expiresOn' | 'expiryReason'> {
-  const e = computeExpiry(x);
-  return { ...x, expiresOn: e.date, expiryReason: e.reason };
-}
-
-// Items saved by the first version had only `expiresOn` (rules already applied).
-function migrateItem(raw: Partial<Item>): Item {
-  return withExpiry({
-    id: raw.id ?? newId(),
-    name: raw.name ?? 'Unnamed item',
-    brand: raw.brand,
-    quantity: raw.quantity,
-    category: raw.category,
-    barcode: raw.barcode,
-    imageUrl: raw.imageUrl,
-    count: raw.count ?? 1,
-    place: raw.place ?? 'fridge',
-    printedDate: raw.printedDate ?? raw.expiresOn ?? todayISO(),
-    frozenOn: raw.place === 'freezer' ? raw.frozenOn : undefined,
-    addedOn: raw.addedOn ?? todayISO(),
-    status: raw.status ?? 'active',
-    closedOn: raw.closedOn,
-  });
-}
-
-function fromSaved(parsed: Partial<Data>): Data {
-  return {
-    items: (parsed.items ?? []).map(migrateItem),
-    shopping: parsed.shopping ?? [],
-    settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
-    products: parsed.products ?? {},
-  };
-}
-
 function load(): Data {
   try {
     const raw = storage?.getItem(KEY);
-    if (raw) return fromSaved(JSON.parse(raw) as Partial<Data>);
+    if (raw) return normalizeData(JSON.parse(raw) as Partial<Data>);
   } catch {
     // Corrupt or unavailable storage: start fresh rather than crash.
   }
@@ -162,33 +130,19 @@ function commit(update: (d: Data) => Data) {
 
 /* ---------- Backup ---------- */
 
-const BACKUP_APP = 'useby';
-const BACKUP_VERSION = 1;
-const NOT_A_BACKUP = 'That file isn’t a UseBy backup. Pick the .json file you exported.';
-
 /** Everything on this phone as the text of a backup file. */
 export function backupText(): string {
-  return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: current }, null, 2);
+  return makeBackup(current);
 }
 
 export type RestoreResult = { ok: true; items: number } | { ok: false; error: string };
 
 /** Replace everything on this phone with a backup file's contents. */
 export function restoreBackup(text: string): RestoreResult {
-  let file: { app?: unknown; data?: Partial<Data> } | null;
-  try {
-    file = JSON.parse(text);
-  } catch {
-    return { ok: false, error: NOT_A_BACKUP };
-  }
-  if (!file || file.app !== BACKUP_APP || !file.data || !Array.isArray(file.data.items)) {
-    return { ok: false, error: NOT_A_BACKUP };
-  }
-  const data = fromSaved(file.data);
-  // Restoring happens from Settings, so onboarding is already done on this phone.
-  data.settings = { ...data.settings, onboarded: true };
-  commit(() => data);
-  return { ok: true, items: data.items.filter(i => i.status === 'active').length };
+  const res = parseBackup(text);
+  if (!res.ok) return res;
+  commit(() => res.data);
+  return { ok: true, items: res.data.items.filter(i => i.status === 'active').length };
 }
 
 const subscribe = (l: () => void) => {
@@ -198,25 +152,6 @@ const subscribe = (l: () => void) => {
   };
 };
 const snapshot = () => current;
-
-/** Build a full item from a draft (also used to preview the date before saving). */
-export function itemFromDraft(x: Draft, today: ISODate): Item {
-  return withExpiry({
-    id: newId(),
-    name: x.name.trim() || 'Unnamed item',
-    brand: x.brand,
-    quantity: x.quantity,
-    category: x.category,
-    barcode: x.barcode,
-    imageUrl: x.imageUrl,
-    count: Math.max(1, x.count),
-    place: x.place,
-    printedDate: x.printedDate ?? addDays(today, 3),
-    frozenOn: x.place === 'freezer' ? today : undefined,
-    addedOn: today,
-    status: 'active',
-  });
-}
 
 /** Fields the item screen may change directly. */
 export type ItemPatch = Partial<Pick<Item, 'name' | 'count' | 'printedDate'>>;
@@ -275,21 +210,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const t = todayISO();
     commit(d => {
       const added = drafts.map(x => itemFromDraft(x, t));
-      const products = { ...d.products };
-      // Remember scanned products so the next scan is instant and works offline.
-      for (const it of added) {
-        if (!it.barcode) continue;
-        products[it.barcode] = {
-          name: it.name,
-          brand: it.brand,
-          quantity: it.quantity,
-          category: it.category,
-          place: it.place,
-          imageUrl: it.imageUrl,
-          shelfDays: Math.max(0, daysBetween(t, it.printedDate)),
-        };
-      }
-      return { ...d, items: [...d.items, ...added], products };
+      return { ...d, items: [...d.items, ...added], products: rememberProducts(d.products, added, t) };
     });
   }, []);
 
@@ -299,24 +220,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const moveItem = useCallback((id: string, place: Place) => {
     const t = todayISO();
-    // Into the freezer: the clock pauses from today. Out of it: back to the pack date.
-    mapItem(id, i => (i.place === place ? i : withExpiry({ ...i, place, frozenOn: place === 'freezer' ? t : undefined })));
+    mapItem(id, i => movedTo(i, place, t));
   }, []);
 
   const extendItem = useCallback((id: string, days: number) => {
-    mapItem(id, i => {
-      switch (i.expiryReason) {
-        case 'frozen':
-          return withExpiry({ ...i, frozenOn: addDays(i.frozenOn!, days) });
-        default:
-          return withExpiry({ ...i, printedDate: addDays(i.printedDate, days) });
-      }
-    });
+    mapItem(id, i => extendedBy(i, days));
   }, []);
 
   const consumeOne = useCallback((id: string) => {
     const t = todayISO();
-    mapItem(id, i => (i.count > 1 ? { ...i, count: i.count - 1 } : { ...i, status: 'used', closedOn: t }));
+    mapItem(id, i => usedOne(i, t));
   }, []);
 
   const markItem = useCallback((id: string, status: Exclude<ItemStatus, 'active'>) => {
@@ -335,13 +248,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addShopping = useCallback((name: string) => {
-    const clean = name.trim();
-    if (!clean) return;
-    commit(d =>
-      d.shopping.some(s => !s.done && s.name.toLowerCase() === clean.toLowerCase())
-        ? d
-        : { ...d, shopping: [{ id: newId(), name: clean, done: false }, ...d.shopping] },
-    );
+    commit(d => {
+      const shopping = withShoppingAdded(d.shopping, name);
+      return shopping === d.shopping ? d : { ...d, shopping };
+    });
   }, []);
   const toggleShopping = useCallback((id: string) => {
     commit(d => ({ ...d, shopping: d.shopping.map(s => (s.id === id ? { ...s, done: !s.done } : s)) }));
@@ -392,12 +302,6 @@ export function useStore(): Store {
   const ctx = useContext(StoreContext);
   if (!ctx) throw new Error('useStore must be used inside <StoreProvider>');
   return ctx;
-}
-
-export function activeItems(items: Item[]): Item[] {
-  return items
-    .filter(i => i.status === 'active')
-    .sort((a, b) => (a.expiresOn === b.expiresOn ? a.name.localeCompare(b.name) : a.expiresOn < b.expiresOn ? -1 : 1));
 }
 
 /** The remembered product for a barcode, if this phone has seen it before. */
