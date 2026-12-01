@@ -47,7 +47,7 @@ export async function lookupBarcode(barcode: string, timeoutMs = 8000): Promise<
       {
         signal: controller.signal,
         // Open Food Facts asks apps to identify themselves (ignored by browsers).
-        headers: { 'User-Agent': 'UseBy/1.0 (personal project)' },
+        headers: { 'User-Agent': 'UseBy/0.1 (personal project)' },
       },
     );
     if (res.status === 404) return { status: 'not_found' };

@@ -10,15 +10,27 @@ import type { Item, Settings } from './store';
 const CHANNEL_ID = 'digest';
 const REMINDER_HORIZON_DAYS = 28;
 
-export const REMINDER_TIMES: { hour: number; label: string; sub: string }[] = [
-  { hour: 8, label: '8 AM', sub: 'Morning' },
-  { hour: 12, label: '12 PM', sub: 'Lunch' },
-  { hour: 18, label: '6 PM', sub: 'Dinner' },
-  { hour: 20, label: '8 PM', sub: 'Evening' },
+/** Quick picks; any other time can be set as a custom time. */
+export const REMINDER_TIMES: { hour: number; label: string }[] = [
+  { hour: 8, label: '8 AM' },
+  { hour: 12, label: '12 PM' },
+  { hour: 18, label: '6 PM' },
+  { hour: 20, label: '8 PM' },
 ];
 
-export const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? 'AM' : 'PM'}`;
+/** "6:30 PM" */
+export const timeLabel = (h: number, m = 0) => `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 export const remindersSupported = Platform.OS === 'ios' || Platform.OS === 'android';
+
+/** Whether the phone currently lets UseBy show notifications. */
+export async function remindersAllowed(): Promise<boolean> {
+  if (!remindersSupported) return true;
+  try {
+    return (await Notifications.getPermissionsAsync()).granted;
+  } catch {
+    return false;
+  }
+}
 
 export function configureReminders() {
   if (!remindersSupported) return;
@@ -97,7 +109,7 @@ export async function rescheduleReminders(items: Item[], settings: Settings) {
     for (let i = 0; i < REMINDER_HORIZON_DAYS; i++) {
       const day = addDays(today, i);
       const at = fromISO(day);
-      at.setHours(settings.reminderHour, 0, 0, 0);
+      at.setHours(settings.reminderHour, settings.reminderMinute ?? 0, 0, 0);
       if (at.getTime() <= now.getTime()) continue;
       const msg = digestFor(day, items, settings.warnDayBefore, firstUpcoming && daysBetween(today, day) <= 1);
       firstUpcoming = false;

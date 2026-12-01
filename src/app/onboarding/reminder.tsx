@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Choice, NavHeader, Note, Screen, Toggle, Txt } from '@/components/ui';
+import { ReminderTime } from '@/components/ReminderTime';
+import { Button, NavHeader, Note, Screen, Toggle, Txt } from '@/components/ui';
 import { addDays, weekdayName, formatShort } from '@/lib/dates';
-import { REMINDER_TIMES, hourLabel, remindersSupported, requestReminderPermission } from '@/lib/reminders';
+import { remindersSupported, requestReminderPermission, timeLabel } from '@/lib/reminders';
 import { useStore } from '@/lib/store';
 import { colors, fonts } from '@/theme';
 
 export default function Reminder() {
   const { settings, updateSettings, today } = useStore();
   const [hour, setHour] = useState(settings.reminderHour ?? 18);
+  const [minute, setMinute] = useState(settings.reminderHour === null ? 0 : settings.reminderMinute);
   const [busy, setBusy] = useState(false);
   const previewDay = addDays(today, 3);
 
@@ -19,7 +21,7 @@ export default function Reminder() {
     setBusy(true);
     const granted = await requestReminderPermission();
     setBusy(false);
-    updateSettings({ reminderHour: granted || !remindersSupported ? hour : null });
+    updateSettings({ reminderHour: granted || !remindersSupported ? hour : null, reminderMinute: minute });
     next();
   };
 
@@ -43,7 +45,7 @@ export default function Reminder() {
       <Txt variant="display">One reminder a day</Txt>
 
       <View style={styles.lock} accessibilityLabel="Example notification">
-        <Text style={styles.time}>{hourLabel(hour).replace(/ (AM|PM)/, '')}</Text>
+        <Text style={styles.time}>{timeLabel(hour, minute).replace(/ (AM|PM)/, '')}</Text>
         <Text style={styles.date}>
           {weekdayName(previewDay)} {formatShort(previewDay)}
         </Text>
@@ -61,14 +63,15 @@ export default function Reminder() {
       <Txt variant="heading" style={{ marginBottom: 10 }}>
         When should it arrive?
       </Txt>
-      <View style={styles.times}>
-        {REMINDER_TIMES.map(t => (
-          <Choice key={t.hour} selected={hour === t.hour} onPress={() => setHour(t.hour)} style={styles.timeChoice}>
-            <Text style={styles.timeLabel}>{t.label}</Text>
-            <Text style={styles.timeSub}>{t.sub}</Text>
-          </Choice>
-        ))}
-      </View>
+      <ReminderTime
+        hour={hour}
+        minute={minute}
+        onChange={(h, m) => {
+          if (h === null) return;
+          setHour(h);
+          setMinute(m);
+        }}
+      />
 
       <View style={styles.switchRow}>
         <View style={{ flex: 1 }}>
@@ -98,9 +101,5 @@ const styles = StyleSheet.create({
   appDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#D92B2B' },
   notifTitle: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink },
   notifBody: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: colors.ink },
-  times: { flexDirection: 'row', gap: 8 },
-  timeChoice: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
-  timeLabel: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
-  timeSub: { fontFamily: fonts.regular, fontSize: 12, color: colors.ink2 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 20 },
 });

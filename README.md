@@ -38,7 +38,8 @@ Good for checking screens. The camera may not work, and reminders are phone-only
 | Barcode scanning + Open Food Facts lookup | Yes | Yes | Depends on browser camera |
 | Remembered products (instant, offline) | Yes | Yes | Yes |
 | Freezer date rule | Yes | Yes | Yes |
-| Daily reminder notification | Yes | Yes | No |
+| Daily reminder at any time you choose | Yes | Yes | No |
+| Backup: save to a file and restore | Yes (share sheet) | Yes (share sheet) | Yes (downloads the file) |
 | Reading the printed date with the camera | No (button hidden) | Yes | No |
 
 ### Reading printed dates
@@ -60,6 +61,22 @@ npx eas-cli@latest build --profile development --platform android
 
 The text-to-date step (`parsePrintedDate` in `src/lib/dates.ts`) is unit-tested.
 The camera + ML Kit part has not been tested on a device yet.
+
+## Build an installable Android app (v0)
+
+`eas.json` has a `preview` profile that builds an `.apk` you can install on any
+Android phone without the Play Store. It runs in Expo's cloud, so you need a free
+Expo account (you'll be asked to sign in the first time):
+
+```powershell
+npx eas-cli@latest build -p android --profile preview
+```
+
+When it finishes, open the download link on your phone to install it. This build
+includes everything, including "Scan the date".
+
+The app's ID is `com.yahya0x.useby` (in `app.json`). Change it before the first
+Play Store upload if you want a different one; it can't change after that.
 
 ## How dates work
 
@@ -97,14 +114,15 @@ src/
     add/               Scan barcode → date → confirm → quick add
     index.tsx          "Use soon" home screen
     shopping.tsx       Shopping list
-    settings.tsx       Reminder time, places, delete data
-  components/          Shared UI (buttons, day-dot sticker, calendar, tab bar)
+    settings.tsx       Reminder time, places, backup, privacy, delete data
+  components/          Shared UI (buttons, day-dot sticker, calendar, tab bar, reminder time)
   lib/
     store.tsx          All data, saved on the phone
     dates.ts           Date maths, labels, printed-date parser
     shelfLife.ts       Typical shelf lives and storage places
     openFoodFacts.ts   Barcode lookup
     reminders.ts       Daily digest notifications
+    backup.ts          Save the list to a file and restore it
   theme.ts             Colours (one per weekday), fonts
 ```
 
@@ -113,4 +131,4 @@ src/
 Everything is stored on the device (SQLite-backed `localStorage` from
 `expo-sqlite`). The only network request is the barcode number sent to Open
 Food Facts. Shelf-life suggestions are general guidance; always check the
-printed date and the food itself.
+printed date and the food itself. The full note is in [PRIVACY.md](PRIVACY.md).

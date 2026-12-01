@@ -19,7 +19,7 @@ function Action({ icon, label, onPress, tint, bg, a11y }: { icon: IconName; labe
       style={({ pressed }) => [styles.action, { backgroundColor: bg }, pressed && { opacity: 0.6 }]}
     >
       <Icon name={icon} size={19} color={tint} />
-      <Text style={[styles.actionText, { color: tint }]}>{label}</Text>
+      <Text style={[styles.actionText, { color: tint }]} maxFontSizeMultiplier={1.3}>{label}</Text>
     </Pressable>
   );
 }

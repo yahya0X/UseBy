@@ -28,8 +28,10 @@ export const dayColors: Record<DayKey, { bg: string; fg: string }> = {
   tue: { bg: '#F2C300', fg: '#111413' },
   wed: { bg: '#D92B2B', fg: '#FFFFFF' },
   thu: { bg: '#7A4B2A', fg: '#FFFFFF' },
-  fri: { bg: '#2E9E4F', fg: '#FFFFFF' },
-  sat: { bg: '#F07A12', fg: '#FFFFFF' },
+  // Friday and Saturday are a shade darker than typical sticker colours so the
+  // small white label stays readable (at least 4.5:1 contrast).
+  fri: { bg: '#1F7F3B', fg: '#FFFFFF' },
+  sat: { bg: '#BA5400', fg: '#FFFFFF' },
   sun: { bg: '#111413', fg: '#FFFFFF' },
 };
 

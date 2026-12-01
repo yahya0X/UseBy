@@ -4,7 +4,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, dayColors, fonts } from '@/theme';
-import { dayKey, fromISO, toISO, type ISODate } from '@/lib/dates';
+import { dayKey, formatLong, fromISO, toISO, type ISODate } from '@/lib/dates';
 import { IconButton } from './ui';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -59,7 +59,7 @@ export function CalendarPicker({
       </View>
       <View style={styles.row}>
         {HEAD.map((h, i) => (
-          <Text key={i} style={styles.head}>
+          <Text key={i} style={styles.head} maxFontSizeMultiplier={1.3}>
             {h}
           </Text>
         ))}
@@ -75,7 +75,7 @@ export function CalendarPicker({
             <Pressable
               key={i}
               accessibilityRole="button"
-              accessibilityLabel={iso}
+              accessibilityLabel={formatLong(iso)}
               accessibilityState={{ selected }}
               onPress={() => onChange(iso)}
               style={styles.cell}
@@ -88,6 +88,7 @@ export function CalendarPicker({
                 ]}
               >
                 <Text
+                  maxFontSizeMultiplier={1.3}
                   style={[
                     styles.dayText,
                     past && { color: colors.ink3 },

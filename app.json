@@ -3,15 +3,22 @@
     "name": "UseBy",
     "slug": "useby",
     "scheme": "useby",
-    "version": "1.0.0",
+    "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F3F5F4",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.yahya0x.useby",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "com.yahya0x.useby",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#F2C300",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -42,7 +49,8 @@
           "cameraPermission": "UseBy uses the camera to scan barcodes on food. Photos stay on your phone."
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true

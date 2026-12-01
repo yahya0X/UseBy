@@ -50,6 +50,8 @@ export type Settings = {
   places: Place[];
   /** Hour (0-23) of the daily digest, or null when reminders are off. */
   reminderHour: number | null;
+  /** Minute (0-59) of the daily digest. */
+  reminderMinute: number;
   warnDayBefore: boolean;
   /** The one-time tip explaining the row buttons has been dismissed. */
   seenRowTip: boolean;
@@ -82,6 +84,7 @@ const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   places: ['fridge', 'freezer', 'pantry'],
   reminderHour: 18,
+  reminderMinute: 0,
   warnDayBefore: true,
   seenRowTip: false,
 };
@@ -121,18 +124,19 @@ function migrateItem(raw: Partial<Item>): Item {
   });
 }
 
+function fromSaved(parsed: Partial<Data>): Data {
+  return {
+    items: (parsed.items ?? []).map(migrateItem),
+    shopping: parsed.shopping ?? [],
+    settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
+    products: parsed.products ?? {},
+  };
+}
+
 function load(): Data {
   try {
     const raw = storage?.getItem(KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<Data>;
-      return {
-        items: (parsed.items ?? []).map(migrateItem),
-        shopping: parsed.shopping ?? [],
-        settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
-        products: parsed.products ?? {},
-      };
-    }
+    if (raw) return fromSaved(JSON.parse(raw) as Partial<Data>);
   } catch {
     // Corrupt or unavailable storage: start fresh rather than crash.
   }
@@ -154,6 +158,37 @@ function commit(update: (d: Data) => Data) {
     // Storage full or unavailable; keep working in memory.
   }
   listeners.forEach(l => l());
+}
+
+/* ---------- Backup ---------- */
+
+const BACKUP_APP = 'useby';
+const BACKUP_VERSION = 1;
+const NOT_A_BACKUP = 'That file isn’t a UseBy backup. Pick the .json file you exported.';
+
+/** Everything on this phone as the text of a backup file. */
+export function backupText(): string {
+  return JSON.stringify({ app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), data: current }, null, 2);
+}
+
+export type RestoreResult = { ok: true; items: number } | { ok: false; error: string };
+
+/** Replace everything on this phone with a backup file's contents. */
+export function restoreBackup(text: string): RestoreResult {
+  let file: { app?: unknown; data?: Partial<Data> } | null;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    return { ok: false, error: NOT_A_BACKUP };
+  }
+  if (!file || file.app !== BACKUP_APP || !file.data || !Array.isArray(file.data.items)) {
+    return { ok: false, error: NOT_A_BACKUP };
+  }
+  const data = fromSaved(file.data);
+  // Restoring happens from Settings, so onboarding is already done on this phone.
+  data.settings = { ...data.settings, onboarded: true };
+  commit(() => data);
+  return { ok: true, items: data.items.filter(i => i.status === 'active').length };
 }
 
 const subscribe = (l: () => void) => {

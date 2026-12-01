@@ -20,11 +20,11 @@ function TabButton({ icon, label, active, onPress, badge }: { icon: IconName; la
         <Icon name={icon} size={26} color={active ? colors.ink : colors.ink3} />
         {badge ? (
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>{badge > 99 ? '99+' : badge}</Text>
+            <Text style={styles.badgeText} maxFontSizeMultiplier={1.2}>{badge > 99 ? '99+' : badge}</Text>
           </View>
         ) : null}
       </View>
-      <Text style={[styles.label, active && { color: colors.ink }]}>{label}</Text>
+      <Text style={[styles.label, active && { color: colors.ink }]} maxFontSizeMultiplier={1.3}>{label}</Text>
     </Pressable>
   );
 }

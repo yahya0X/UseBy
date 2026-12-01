@@ -100,12 +100,15 @@ export function Button({ label, onPress, icon, variant = 'primary', disabled, lo
 
 /* ---------- Day dot: the expiry-day sticker ---------- */
 
+const DAY_NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' } as const;
+
 export function DayDot({ date, size = 34, faded }: { date: ISODate; size?: number; faded?: boolean }) {
   const key = dayKey(date);
   const c = dayColors[key];
   return (
     <View
-      accessibilityLabel={`Expires ${key}`}
+      accessible
+      accessibilityLabel={DAY_NAMES[key]}
       style={[
         styles.dot,
         {
@@ -120,7 +123,8 @@ export function DayDot({ date, size = 34, faded }: { date: ISODate; size?: numbe
         },
       ]}
     >
-      <Text style={{ color: c.fg, fontFamily: fonts.heavy, fontSize: size * 0.3, letterSpacing: 0.2 }}>
+      {/* The sticker is a fixed size, so its label doesn't grow with the system font size. */}
+      <Text maxFontSizeMultiplier={1} style={{ color: c.fg, fontFamily: fonts.heavy, fontSize: size * 0.3, letterSpacing: 0.2 }}>
         {key.toUpperCase()}
       </Text>
     </View>

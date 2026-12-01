@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { BottomBar } from '@/components/BottomBar';
+import { CalendarPicker } from '@/components/CalendarPicker';
 import { ItemRow } from '@/components/ItemRow';
 import { Button, Card, Choice, DayDot, Icon, IconButton, Input, TextLink, Txt } from '@/components/ui';
 import { addDays, daysBetween, formatLong, formatShort, weekdayName } from '@/lib/dates';
@@ -48,6 +49,7 @@ export default function UseSoon() {
     extendItem,
     markItem,
     moveItem,
+    updateItem,
     replaceItem,
     addShopping,
     updateSettings,
@@ -55,6 +57,8 @@ export default function UseSoon() {
     showNotice,
   } = useStore();
   const [adjusting, setAdjusting] = useState<Item | null>(null);
+  const [pickingDate, setPickingDate] = useState(false);
+  const [confirmToss, setConfirmToss] = useState(false);
 
   // "Saved yogurt" after adding food: shown briefly, then cleared.
   useEffect(() => {
@@ -110,11 +114,21 @@ export default function UseSoon() {
   const onTossed = (item: Item) => act(item, () => markItem(item.id, 'tossed'), `${item.name} thrown out`, true);
   const onFreeze = (item: Item) => act(item, () => moveItem(item.id, 'freezer'), `${item.name} frozen · good for about 3 months`, false);
   const onExtend = (item: Item, days: number) => {
-    setAdjusting(null);
+    closeSheet();
     act(item, () => extendItem(item.id, days), `${item.name}: ${days} more day${days === 1 ? '' : 's'}`, false);
   };
-  const tossAll = (list: Item[]) =>
+  const closeSheet = () => {
+    setAdjusting(null);
+    setPickingDate(false);
+  };
+  const onSetDate = (item: Item, printedDate: string) => {
+    closeSheet();
+    act(item, () => updateItem(item.id, { printedDate }), `${item.name}: use by ${formatShort(printedDate)}`, false);
+  };
+  const tossAll = (list: Item[]) => {
+    setConfirmToss(false);
     act(list, () => list.forEach(i => markItem(i.id, 'tossed')), `${list.length} item${list.length === 1 ? '' : 's'} thrown out`, false);
+  };
   const addStarter = (name: string) => {
     const food = COMMON_FOODS.find(f => f.name === name);
     if (!food) return;
@@ -250,12 +264,23 @@ export default function UseSoon() {
                   {g.title}
                 </Text>
                 {g.sub ? <Txt variant="small">{g.sub}</Txt> : null}
-                {g.key === 'past' ? (
-                  <Pressable accessibilityRole="button" onPress={() => tossAll(g.items)} hitSlop={8} style={{ marginLeft: 'auto' }}>
+                {g.key === 'past' && !confirmToss ? (
+                  <Pressable accessibilityRole="button" onPress={() => setConfirmToss(true)} hitSlop={8} style={{ marginLeft: 'auto' }}>
                     <Text style={styles.clearAll}>{g.items.length > 1 ? 'Throw all out' : 'Throw out'}</Text>
                   </Pressable>
                 ) : null}
               </View>
+              {g.key === 'past' && confirmToss ? (
+                <View style={styles.confirm} accessibilityLiveRegion="polite">
+                  <Text style={styles.confirmText}>
+                    Throw out {g.items.length === 1 ? g.items[0].name.toLowerCase() : `all ${g.items.length} items`}?
+                  </Text>
+                  <View style={styles.confirmRow}>
+                    <Button label="Throw out" icon="delete-outline" style={{ flex: 1, backgroundColor: colors.danger }} onPress={() => tossAll(g.items)} />
+                    <Button label="Cancel" variant="outline" style={{ flex: 1 }} onPress={() => setConfirmToss(false)} />
+                  </View>
+                </View>
+              ) : null}
               <View style={{ gap: 6 }}>
                 {g.items.map(item => (
                   <ItemRow
@@ -319,8 +344,8 @@ export default function UseSoon() {
       <BottomBar active="home" shoppingCount={openShopping} />
 
       {/* Press and hold a row: quick extra days without opening the item */}
-      <Modal visible={!!adjusting} transparent animationType="fade" onRequestClose={() => setAdjusting(null)}>
-        <Pressable style={styles.scrim} onPress={() => setAdjusting(null)} accessibilityLabel="Close">
+      <Modal visible={!!adjusting} transparent animationType="fade" onRequestClose={closeSheet}>
+        <Pressable style={styles.scrim} onPress={closeSheet} accessibilityLabel="Close">
           {adjusting ? (
             <Pressable style={styles.sheet} onPress={() => {}}>
               <View style={styles.sheetHead}>
@@ -346,16 +371,23 @@ export default function UseSoon() {
                   </Choice>
                 ))}
               </View>
+              {adjusting.place !== 'freezer' ? (
+                pickingDate ? (
+                  <CalendarPicker value={adjusting.printedDate} today={today} onChange={iso => onSetDate(adjusting, iso)} />
+                ) : (
+                  <Button label="Pick a different date" icon="calendar-month-outline" variant="outline" onPress={() => setPickingDate(true)} />
+                )
+              ) : null}
               <Button
-                label="Change date or details"
-                variant="outline"
+                label="More details"
+                variant="quiet"
                 onPress={() => {
                   const id = adjusting.id;
-                  setAdjusting(null);
+                  closeSheet();
                   router.push(`/item/${id}`);
                 }}
               />
-              <Button label="Cancel" variant="quiet" onPress={() => setAdjusting(null)} />
+              <Button label="Cancel" variant="quiet" onPress={closeSheet} />
             </Pressable>
           ) : null}
         </Pressable>
@@ -365,6 +397,9 @@ export default function UseSoon() {
 }
 
 const styles = StyleSheet.create({
+  confirm: { backgroundColor: colors.dangerWash, borderRadius: 14, borderWidth: 1, borderColor: colors.danger, padding: 12, gap: 10, marginBottom: 8 },
+  confirmText: { fontFamily: fonts.bold, fontSize: 16, color: colors.ink },
+  confirmRow: { flexDirection: 'row', gap: 8 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: gutter, paddingRight: 8, paddingTop: 8 },
   strip: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12, marginBottom: 4 },
   stripDay: { alignItems: 'center', gap: 5, minWidth: 40 },
